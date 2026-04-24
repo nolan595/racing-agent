@@ -3,6 +3,8 @@ Betfair Exchange API client.
 Handles cert-based login and pulls racecards + live prices.
 """
 import os
+import base64
+from pathlib import Path
 import requests
 from datetime import datetime, timedelta
 from typing import Optional
@@ -10,14 +12,40 @@ from typing import Optional
 BETFAIR_IDENTITY_URL = "https://identitysso-cert.betfair.com/api/certlogin"
 BETFAIR_API_URL = "https://api.betfair.com/exchange/betting/rest/v1.0"
 
+CERT_DIR = Path("/app/certs")
+CERT_PATH = CERT_DIR / "client.crt"
+KEY_PATH = CERT_DIR / "client.key"
+
+
+def _materialise_certs_from_env() -> None:
+    """
+    Decode base64-encoded cert+key from env vars and write them to disk.
+    Railway (and similar platforms) don't offer easy file uploads, so we
+    ship certs as env vars and rehydrate at startup. Files are written
+    with 0600 perms and the dir is created if absent.
+    """
+    cert_b64 = os.environ.get("BETFAIR_CERT_B64")
+    key_b64 = os.environ.get("BETFAIR_KEY_B64")
+    if not (cert_b64 and key_b64):
+        # Fall back to filesystem — useful for local dev where certs
+        # already exist on disk.
+        return
+    CERT_DIR.mkdir(parents=True, exist_ok=True)
+    CERT_PATH.write_bytes(base64.b64decode(cert_b64))
+    KEY_PATH.write_bytes(base64.b64decode(key_b64))
+    os.chmod(CERT_PATH, 0o600)
+    os.chmod(KEY_PATH, 0o600)
+
 
 class BetfairClient:
     def __init__(self):
+        _materialise_certs_from_env()
         self.username = os.environ["BETFAIR_USERNAME"]
         self.password = os.environ["BETFAIR_PASSWORD"]
         self.app_key = os.environ["BETFAIR_APP_KEY"]
-        self.cert_path = os.environ.get("BETFAIR_CERT_PATH", "/app/certs/client.crt")
-        self.key_path = os.environ.get("BETFAIR_KEY_PATH", "/app/certs/client.key")
+        # Allow override for local dev; default is the materialised path.
+        self.cert_path = os.environ.get("BETFAIR_CERT_PATH", str(CERT_PATH))
+        self.key_path = os.environ.get("BETFAIR_KEY_PATH", str(KEY_PATH))
         self.session_token: Optional[str] = None
         self.session_expires_at: Optional[datetime] = None
 
