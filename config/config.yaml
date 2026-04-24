@@ -1,0 +1,59 @@
+# ============================================================
+# RACING AGENT CONFIG — the only file you should need to edit
+# ============================================================
+
+bankroll:
+  total_eur: 25.00
+  point_size_eur: 0.50          # 1 point = €0.50 (so 50 points total)
+  max_daily_exposure_eur: 4.00  # hard stop — bot won't suggest more than this per day
+
+mode:
+  # "paper" logs tips but doesn't expect real bets; "live" same output but
+  # P&L tracking assumes you're actually placing. Starts in paper for 1 week.
+  current: "paper"
+  paper_trade_until: "2026-05-01"  # auto-switches to live after this date
+  daily_no_bet_message: true       # send "nothing today" if no tips fire
+
+coverage:
+  countries: ["GB", "IE"]
+  race_types: ["Flat", "Hurdle", "Chase", "NHF"]
+  min_runners: 5                   # skip tiny fields (form noise too high)
+
+signals:
+  steam_movers:
+    enabled: true
+    min_price_drop_pct: 8          # horse must shorten >=8% in last 30 min
+    min_volume_eur: 500            # ignore moves on thin markets
+    min_edge_pct: 5                # only alert if our fair price implies >=5% edge
+    stake_points: 2
+
+  each_way_value:
+    enabled: true
+    min_edge_pct: 6                # EW version of Kelly needs more cushion
+    min_place_runners: 8           # EW only pays on 8+ runner handicaps etc.
+    stake_points: 1                # 1pt each way = 2pt total outlay
+
+  doubles:
+    enabled: true
+    min_joint_edge_pct: 10         # combined edge must clear this
+    max_legs_per_day: 2
+    stake_points: 0.5
+    require_different_meetings: true   # independence check
+
+  market_outliers:
+    enabled: true
+    shadow_mode: true              # logged only, no Telegram alert yet
+    min_edge_pct: 7
+
+alerts:
+  minutes_before_off: 20
+  send_summary_sunday_evening: true
+  morning_card_preview: false      # set true if you want a 9am rundown
+
+betfair:
+  # Credentials come from environment variables (Railway dashboard), never here.
+  # See README for setup.
+  use_delayed_key: true            # free, ~1-3 min delay — fine for 20-min alerts
+
+logging:
+  keep_days: 365                   # a year of history for the learning loop
